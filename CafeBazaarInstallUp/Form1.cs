@@ -48,37 +48,31 @@ namespace CafeBazaarInstallCountUpper
         {
             string data = "{\"properties\":{\"androidClientInfo\":{\"adId\":\"" + adId + "\",\"adOptOut\":false,\"androidId\":\"" + androidId + "\",\"city\":\"NA\",\"country\":\"NA\",\"cpu\":\"arm64-v8a,armeabi-v7a,armeabi\",\"device\":\"\",\"deviceType\":0,\"dpi\":320,\"hardware\":\"\",\"height\":1600,\"locale\":\"\",\"manufacturer\":\"" + manufacturer + "\",\"mcc\":432,\"mnc\":35,\"mobileServiceType\":1,\"model\":\"" + model + "\",\"osBuild\":\"\",\"product\":\"" + model + "\",\"province\":\"NA\",\"sdkVersion\":"+ sdkversion + ",\"width\":900},\"appThemeState\":0,\"clientID\":\"" + clientID + "\",\"clientVersion\":\"" + clientVersion + "\",\"clientVersionCode\":" + clientVersionCode + ",\"isKidsEnabled\":false,\"language\":2},\"singleRequest\":{\"registerDeviceRequest\":{\"gcmID\":\"\",\"hmsID\":\"\",\"systemLanguage\":\"fa\"}}}";
             string requestRes = Request.POSTRequest(data, Request.RegisterDeviceRequest);
-            JObject json = JObject.Parse(requestRes);
-            deviceID = json["singleReply"]["registerDeviceReply"]["deviceID"].ToString();
             if (requestRes.Contains("\"statusCode\":200"))
             {
-                return "success";
+                JObject json = JObject.Parse(requestRes);
+                deviceID = json["singleReply"]["registerDeviceReply"]["deviceID"].ToString();
             }
-            return "error";
+            return requestRes;
         }
      
         public string appdetail()
         {
             string data = "{\"properties\":{\"androidClientInfo\":{\"adId\":\"" + adId + "\",\"adOptOut\":false,\"androidId\":\"" + androidId + "\",\"city\":\"NA\",\"country\":\"NA\",\"cpu\":\"arm64-v8a,armeabi-v7a,armeabi\",\"device\":\"\",\"deviceType\":0,\"dpi\":320,\"hardware\":\"\",\"height\":1600,\"locale\":\"\",\"manufacturer\":\"" + manufacturer + "\",\"mcc\":432,\"mnc\":35,\"mobileServiceType\":1,\"model\":\"" + model + "\",\"osBuild\":\"\",\"product\":\"" + model + "\",\"province\":\"NA\",\"sdkVersion\":"+ sdkversion + ",\"width\":900},\"appThemeState\":0,\"clientID\":\"" + clientID + "\",\"clientVersion\":\"" + clientVersion + "\",\"clientVersionCode\":" + clientVersionCode + ",\"isKidsEnabled\":false,\"language\":2},\"singleRequest\":{\"appDetailsV2Request\":{\"packageName\":\"" + packageName + "\",\"referrers\":" + "[]" + " }}}";
             string requestRes = Request.POSTRequest(data, Request.AppDetailsV2Request);
-            JObject json = JObject.Parse(requestRes);
             if (requestRes.Contains("\"statusCode\":200"))
             {
+                JObject json = JObject.Parse(requestRes);
                 vCode = json["singleReply"]["appDetailsV2Reply"]["package"]["versionCode"].ToString();
-                return "success";
             }
-            return "error";
+            return requestRes;
         }
         public string UpgradableApps()
         {
             
             string data = "{\"properties\":{\"androidClientInfo\":{\"adId\":\"\",\"adOptOut\":false,\"androidId\":\"" + androidId + "\",\"city\":\"NA\",\"country\":\"NA\",\"cpu\":\"arm64-v8a,armeabi-v7a,armeabi\",\"device\":\"\",\"dpi\":480,\"hardware\":\"\",\"height\":1794,\"locale\":\"\",\"manufacturer\":\"HUAWEI\",\"mcc\":432,\"mnc\":35,\"model\":\"EVA-L19\",\"osBuild\":\"\",\"product\":\"EVA-L19\",\"province\":\"NA\",\"sdkVersion\":"+ sdkversion + ",\"width\":1080},\"clientID\":\"" + clientID + "\",\"clientVersion\":\"" + clientVersion + "\",\"clientVersionCode\":" + clientVersionCode + ",\"isKidsEnabled\":false,\"language\":2},\"singleRequest\":{\"getUpgradableAppsRequest\":{\"deviceID\":"+ deviceID + ",\"installedAppsInfo\":[{\"installDelta\":105411,\"isPreInstall\":false,\"packageName\":\""+packageName+"\",\"signs\":[\"1D1886AB\"],\"updateDelta\":105411,\"versionCode\":"+vCode+"}],\"sdkVersion\":"+ sdkversion + "}}}";
             string requestRes = Request.POSTRequest(data, Request.GetUpgradableAppsRequest);
-            if (requestRes.Contains("\"statusCode\":200"))
-            {
-                return "success";
-            }
-            return "error";
+            return requestRes;
         }
         private void loadDevices()
         {
@@ -106,70 +100,119 @@ namespace CafeBazaarInstallCountUpper
         int bad = 0;
         private void hamle()
         {
+            Log("Attack process started.");
             sdkversion = sdkversions[r.Next(sdkversions.Count())];
             loadDevices();
             packageName = pkgName.Text;
-            appdetail();
+            Log($"Package name set to: {packageName}");
+
+            Log("Performing initial app detail check...");
+            string initialDetailResponse = appdetail();
+            if (!initialDetailResponse.Contains("\"statusCode\":200"))
+            {
+                Log($"Failed to get initial app details. Server response: {initialDetailResponse}");
+                MessageBox.Show("Failed to get initial app details. Check log.txt for more information.");
+                return;
+            }
             VersionCode.Text = vCode;
+            Log($"Initial app detail check successful. Version code: {vCode}");
+
             StreamWriter swsa = new StreamWriter("apps.txt", true);
             swsa.WriteLine(packageName);
             swsa.Close();
 
-        re:
-            androidId = RandomString(16);
-            clientID = RandomString(15) + "-" + RandomString(6);
-
-            string dev = devices[r.Next(devices.Count)];
-            manufacturer = dev.Split(':')[0];
-            model = dev.Split(':')[1];
-            sdkversion = sdkversions[r.Next(sdkversions.Count())];
-            //vCode = versionCode.Text;
             int sleep = int.Parse(txtSleep.Text);
             int count = int.Parse(txtCount.Text);
 
+        re:
             try
             {
-                if (authorize().Equals("success"))
+                androidId = RandomString(16);
+                clientID = RandomString(15) + "-" + RandomString(6);
+
+                string dev = devices[r.Next(devices.Count)];
+                manufacturer = dev.Split(':')[0];
+                model = dev.Split(':')[1];
+                sdkversion = sdkversions[r.Next(sdkversions.Count())];
+                Log($"New device simulated: {manufacturer} {model}, AndroidId: {androidId}, ClientId: {clientID}");
+
+                string authResponse = authorize();
+                if (!authResponse.Contains("\"statusCode\":200"))
                 {
-                hhheee:
-                    try
-                    {
-                        StreamWriter sw = new StreamWriter(packageName + ".txt", true);
-                        sw.WriteLine(androidId + "|" + clientID + "|" + manufacturer + "|" + model);
-                        sw.Close();
-                    }
-                    catch
-                    {
-                        Thread.Sleep(r.Next(50, 300));
-                        goto hhheee;
-                    }
-                    if (UpgradableApps().Equals("success"))
-                    {
-                        success++;
-                        label3.Text = success.ToString();
-                        if (success >= count)
-                        {
-                            MessageBox.Show("finish");
-                            return;
-                        }
-                        if (sleep > 0)
-                        {
-                            Thread.Sleep(sleep);
-                        }
-                        goto re;
-                    }
+                    Log($"Authorization failed. Full response: {authResponse}");
+                    bad++;
+                    label4.Text = bad.ToString();
+                    goto re;
                 }
+                Log("Authorization successful.");
+
+                string upgradableResponse = UpgradableApps();
+                if (!upgradableResponse.Contains("\"statusCode\":200"))
+                {
+                    Log($"UpgradableApps request failed. Full response: {upgradableResponse}");
+                    bad++;
+                    label4.Text = bad.ToString();
+                    goto re;
+                }
+
+                Log("UpgradableApps request successful. Incrementing success counter.");
+                success++;
+                label3.Text = success.ToString();
+
+                // Writing device info to a success file could be useful.
+                try
+                {
+                    StreamWriter sw = new StreamWriter(packageName + ".txt", true);
+                    sw.WriteLine(androidId + "|" + clientID + "|" + manufacturer + "|" + model);
+                    sw.Close();
+                }
+                catch(Exception ex)
+                {
+                    Log($"Failed to write to {packageName}.txt. Error: {ex.Message}");
+                }
+
+
+                if (success >= count)
+                {
+                    Log($"Target count of {count} reached. Finishing.");
+                    MessageBox.Show("finish");
+                    return;
+                }
+
+                if (sleep > 0)
+                {
+                    Log($"Sleeping for {sleep} milliseconds.");
+                    Thread.Sleep(sleep);
+                }
+                goto re;
+
             }
-            catch { }
-            bad++;
-            label4.Text = bad.ToString();
-            goto re;
+            catch (Exception ex)
+            {
+                Log($"An unexpected exception occurred in the main loop: {ex.ToString()}");
+                bad++;
+                label4.Text = bad.ToString();
+                goto re;
+            }
         }
         private void Form1_Load(object sender, EventArgs e)
         {
             if (!File.Exists("apps.txt"))
             {
                 File.Create("apps.txt").Close();
+            }
+        }
+
+        private void Log(string message)
+        {
+            try
+            {
+                File.AppendAllText("log.txt", $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}");
+            }
+            catch (Exception ex)
+            {
+                // If logging fails, we can't do much. Maybe show it in the UI?
+                // For now, just ignore.
             }
         }
     }
